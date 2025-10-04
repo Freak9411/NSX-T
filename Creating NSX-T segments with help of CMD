@@ -1,0 +1,37 @@
+setlocal enabledelayedexpansion
+
+REM Loop through segments.txt (format: seg,gw,net,t1id)
+for /f "tokens=1,2,3,4 delims=," %a in (<file location with segment name,gatewayCIDR,networkCIDR,Tier-1 id>) do (
+  set "seg=%a"
+  set "gw=%b"
+  set "net=%c"
+  set "t1=%d"
+
+  echo ===== Creating segment !seg! with Tier-1 !t1! =====
+
+  > seg.json echo {
+  >> seg.json echo   "subnets": [
+  >> seg.json echo     {
+  >> seg.json echo       "gateway_address": "!gw!"
+  >> seg.json echo     }
+  >> seg.json echo   ],
+  >> seg.json echo   "connectivity_path": "/infra/tier-1s/!t1!",
+  >> seg.json echo   "transport_zone_path": "/infra/sites/default/enforcement-points/default/transport-zones/<tz>",
+  >> seg.json echo   "advanced_config": {
+  >> seg.json echo     "connectivity": "OFF"
+  >> seg.json echo   },
+  >> seg.json echo   "display_name": "!seg!"
+  >> seg.json echo }
+
+  REM Disable delayed expansion so password with ! works
+  setlocal disabledelayedexpansion
+  curl -k -u "<username>:<Password>" ^
+    -X PATCH "https://<nsxt IP>/policy/api/v1/infra/segments/!seg!" ^
+    -H "Content-Type: application/json" ^
+    -d @seg.json
+  endlocal
+
+  echo.
+)
+
+endlocal
